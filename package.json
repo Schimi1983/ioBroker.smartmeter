@@ -7,7 +7,7 @@
   "homepage": "",
   "license": "MIT",
   "keywords": [
-    "iobroker",
+    "ioBroker",
     "smartmeter",
     "SML",
     "D0",
@@ -24,10 +24,7 @@
   "dependencies": {
     "smartmeter-obis": "^4.0.0",
     "serialport": "^12.0.0",
-    "@iobroker/adapter-core": "^3.4.3",
-    "@sentry/node": "^7.81.1",
-    "@sentry/integrations": "^7.81.1",
-    "source-map-support": "^0.5.21"
+    "@iobroker/adapter-core": "^3.4.3"
   },
   "devDependencies": {
     "@alcalzone/release-script": "^5.2.1",
@@ -42,6 +39,12 @@
     "url": "https://github.com/Apollon77/ioBroker.smartmeter/issues"
   },
   "main": "smartmeter.js",
+  "files": [
+    "admin/",
+    "smartmeter.js",
+    "io-package.json",
+    "LICENSE"
+  ],
   "scripts": {
     "test:package": "mocha test/package.js --exit",
     "test:integration": "mocha test/integration.js --exit",

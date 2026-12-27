@@ -18,3 +18,10 @@ updates:
       cronjob: "8 1 14 * *"
     open-pull-requests-limit: 20
     versioning-strategy: "increase"
+    # new versions are proposed after a week, so that broken or malicious releases are noticed first
+    cooldown:
+      default-days: 7
+    ignore:
+      # @types/node has to match the oldest supported Node.js version
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]

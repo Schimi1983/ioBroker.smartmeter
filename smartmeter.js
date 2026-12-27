@@ -11,7 +11,7 @@
  *
  */
 
-const fs = require('fs');
+const fs = require('node:fs');
 const utils = require('@iobroker/adapter-core'); // Get common adapter utils
 const SmartmeterObis = require('smartmeter-obis');
 let smTransport;
@@ -44,119 +44,6 @@ let stopInProgress = false;
 let connected = null;
 let adapter;
 
-let Sentry;
-let SentryIntegrations;
-function initSentry(callback) {
-    if (!adapter.ioPack.common || !adapter.ioPack.common.plugins || !adapter.ioPack.common.plugins.sentry) {
-        return callback && callback();
-    }
-    const sentryConfig = adapter.ioPack.common.plugins.sentry;
-    if (!sentryConfig.dsn) {
-        adapter.log.warn('Invalid Sentry definition, no dsn provided. Disable error reporting');
-        return callback && callback();
-    }
-    // Require needed tooling
-    Sentry = require('@sentry/node');
-    SentryIntegrations = require('@sentry/integrations');
-    // By installing source map support, we get the original source
-    // locations in error messages
-    require('source-map-support').install();
-
-    let sentryPathWhitelist = [];
-    if (sentryConfig.pathWhitelist && Array.isArray(sentryConfig.pathWhitelist)) {
-        sentryPathWhitelist = sentryConfig.pathWhitelist;
-    }
-    if (adapter.pack.name && !sentryPathWhitelist.includes(adapter.pack.name)) {
-        sentryPathWhitelist.push(adapter.pack.name);
-    }
-    let sentryErrorBlacklist = [];
-    if (sentryConfig.errorBlacklist && Array.isArray(sentryConfig.errorBlacklist)) {
-        sentryErrorBlacklist = sentryConfig.errorBlacklist;
-    }
-    if (!sentryErrorBlacklist.includes('SyntaxError')) {
-        sentryErrorBlacklist.push('SyntaxError');
-    }
-
-    Sentry.init({
-        release: `${adapter.pack.name  }@${  adapter.pack.version}`,
-        dsn: sentryConfig.dsn,
-        integrations: [
-            new SentryIntegrations.Dedupe()
-        ]
-    });
-    Sentry.configureScope(scope => {
-        scope.setTag('version', adapter.common.installedVersion || adapter.common.version);
-        if (adapter.common.installedFrom) {
-            scope.setTag('installedFrom', adapter.common.installedFrom);
-        } else {
-            scope.setTag('installedFrom', adapter.common.installedVersion || adapter.common.version);
-        }
-        scope.addEventProcessor(function(event, hint) {
-            // Try to filter out some events
-            if (event.exception && event.exception.values && event.exception.values[0]) {
-                const eventData = event.exception.values[0];
-                // if error type is one from blacklist we ignore this error
-                if (eventData.type && sentryErrorBlacklist.includes(eventData.type)) {
-                    return null;
-                }
-                if (eventData.stacktrace && eventData.stacktrace.frames && Array.isArray(eventData.stacktrace.frames) && eventData.stacktrace.frames.length) {
-                    // if last exception frame is from an nodejs internal method we ignore this error
-                    if (eventData.stacktrace.frames[eventData.stacktrace.frames.length - 1].filename && (eventData.stacktrace.frames[eventData.stacktrace.frames.length - 1].filename.startsWith('internal/') || eventData.stacktrace.frames[eventData.stacktrace.frames.length - 1].filename.startsWith('Module.'))) {
-                        return null;
-                    }
-                    // Check if any entry is whitelisted from pathWhitelist
-                    const whitelisted = eventData.stacktrace.frames.find(frame => {
-                        if (frame.function && frame.function.startsWith('Module.')) {
-                            return false;
-                        }
-                        if (frame.filename && frame.filename.startsWith('internal/')) {
-                            return false;
-                        }
-                        if (frame.filename && !sentryPathWhitelist.find(path => path && path.length && frame.filename.includes(path))) {
-                            return false;
-                        }
-                        return true;
-                    });
-                    if (!whitelisted) {
-                        return null;
-                    }
-                }
-            }
-
-            return event;
-        });
-
-        adapter.getForeignObject('system.config', (err, obj) => {
-            if (obj && obj.common && obj.common.diag) {
-                adapter.getForeignObject('system.meta.uuid', (err, obj) => {
-                    // create uuid
-                    if (!err  && obj) {
-                        Sentry.configureScope(scope => {
-                            scope.setUser({
-                                id: obj.native.uuid
-                            });
-                        });
-                    }
-                    callback && callback();
-                });
-            } else {
-                callback && callback();
-            }
-        });
-    });
-}
-
-function stopIt(logMessage) {
-    setConnected(false);
-    adapter.log.error(logMessage);
-    adapter.extendForeignObject(`system.adapter.${  adapter.namespace}`, {
-        common: {
-            enabled: false
-        }
-    });
-    adapter.stop();
-}
-
 function setConnected(isConnected) {
     if (connected !== isConnected) {
         connected = isConnected;
@@ -180,12 +67,7 @@ function startAdapter(options) {
 
     adapter.on('ready', () => {
         setConnected(false);
-
-        if (adapter.supportsFeature && adapter.supportsFeature('PLUGINS')) {
-            main();
-        } else {
-            initSentry(main);
-        }
+        main();
     });
 
     adapter.on('message', msg => {
@@ -201,10 +83,10 @@ function startAdapter(options) {
     adapter.on('unload', callback => {
         stopInProgress = true;
         if (startTimer) {
-            clearTimeout(startTimer);
+            adapter.clearTimeout(startTimer);
         }
         if (recoveryTimer) {
-            clearTimeout(recoveryTimer);
+            adapter.clearTimeout(recoveryTimer);
             recoveryTimer = null;
         }
         setConnected(false);
@@ -409,7 +291,7 @@ smOptions.protocolD0SignOnMessage = adapter.config.protocolD0SignOnMessage;
     if (startDelay > 0) {
         adapter.log.info(`Waiting ${startDelay / 1000}s before opening the connection`);
     }
-    startTimer = setTimeout(() => {
+    startTimer = adapter.setTimeout(() => {
         startTimer = null;
         if (stopInProgress) {
             return;
@@ -457,9 +339,9 @@ return;
             // give the transport the time for several attempts, one can take up to the message timeout
             const waitMs = Math.min(
                 Math.max(3 * (Math.max(adapter.config.requestInterval, 0) * 1000 + messageTimeout), 60000),
-                0x7fffffff, // maximum of setTimeout
+                0x7fffffff, // maximum delay of a timer
             );
-            recoveryTimer = setTimeout(() => {
+            recoveryTimer = adapter.setTimeout(() => {
                 recoveryTimer = null;
                 if (stopInProgress) {
                     return;
@@ -475,7 +357,7 @@ return;
         return;
     }
     if (recoveryTimer) {
-        clearTimeout(recoveryTimer);
+        adapter.clearTimeout(recoveryTimer);
         recoveryTimer = null;
     }
     if (hadError) {
@@ -494,7 +376,7 @@ continue;
 
         adapter.log.debug(`${obisResult[obisId].idToString()  }: ${  SmartmeterObis.ObisNames.resolveObisName(obisResult[obisId], adapter.config.obisNameLanguage).obisName  } = ${  obisResult[obisId].valueToString()}`);
         let i;
-        let ioChannelId = obisResult[obisId].idToString().replace(/[\]\[*,;'"`<>\\?]/g, '__');
+        let ioChannelId = obisResult[obisId].idToString().replace(/[\][*,;'"`<>\\?]/g, '__');
         ioChannelId = ioChannelId.replace(/\./g, '_');
         if (!smValues[obisId]) {
             let ioChannelName = SmartmeterObis.ObisNames.resolveObisName(obisResult[obisId], adapter.config.obisNameLanguage).obisName;

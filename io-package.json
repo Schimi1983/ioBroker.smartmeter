@@ -26,6 +26,7 @@
         "it": "Ripristina la funzionalità dell'elenco delle porte in Admin",
         "es": "Restaurar la funcionalidad de la lista de puertos en Admin",
         "pl": "Przywróć funkcjonalność listy portów w Admin",
+        "uk": "Відновлено роботу списку портів в Admin",
         "zh-cn": "在管理员中恢复端口列表的功能"
       },
       "3.3.3": {
@@ -38,6 +39,7 @@
         "it": "IMPORTANTE: questa versione richiede almeno Node.js 12.17+ (escluso non LTS come 13.x)\nPrevenire alcuni casi di crash",
         "es": "IMPORTANTE: esta versión requiere al menos Node.js 12.17+ (excluyendo no LTS como 13.x)\nPrevenir algunos casos de accidentes",
         "pl": "WAŻNE: Ta wersja wymaga co najmniej Node.js 12.17+ (z wyłączeniem innych niż LTS, takich jak 13.x)\nZapobiegaj niektórym przypadkom awarii",
+        "uk": "ВАЖЛИВО: ця версія потребує щонайменше Node.js 12.17+ (за винятком версій без LTS, як-от 13.x)\nУсунено деякі випадки аварійного завершення",
         "zh-cn": "重要提示：此版本至少需要 Node.js 12.17+（不包括像 13.x 这样的非 LTS）\n防止一些崩溃案例"
       },
       "3.2.1": {
@@ -50,6 +52,7 @@
         "it": "Ottimizza per js-controller 3.3",
         "es": "Optimizar para js-controller 3.3",
         "pl": "Optymalizacja pod kątem kontrolera js 3.3",
+        "uk": "Оптимізовано для js-controller 3.3",
         "zh-cn": "针对js-controller 3.3进行优化"
       },
       "3.2.0": {
@@ -62,6 +65,7 @@
         "it": "Aggiungere una nuova opzione protocolSmlInputEncoding per il protocollo SML. Con questo sono possibili anche codifiche basate su ascii o base64 (ad es. Con trasporti TCP).",
         "es": "Agregue la nueva opción protocolSmlInputEncoding para el protocolo SML. Con esto también son posibles codificaciones basadas en ascii o base64 (por ejemplo, con transportes TCP).",
         "pl": "Dodaj nową opcję protocolSmlInputEncoding dla protokołu SML. Dzięki temu możliwe jest również kodowanie oparte na ascii lub base64 (np. Z transportami TCP).",
+        "uk": "Додано нову опцію protocolSmlInputEncoding для протоколу SML. Завдяки цьому можливі також кодування на основі ascii або base64 (наприклад, для передавання через TCP).",
         "zh-cn": "为SML协议添加新的protocolSmlInputEncoding选项。通过这种方式，基于ascii或base64的编码（例如TCP传输）也是可能的。"
       },
       "3.1.9": {
@@ -74,6 +78,7 @@
         "it": "ottimizzare la gestione delle fermate (Sentry IOBROKER-SMARTMETER-10)",
         "es": "optimizar el manejo de la parada (Sentry IOBROKER-SMARTMETER-10)",
         "pl": "optymalizacja obsługi zatrzymań (Sentry IOBROKER-SMARTMETER-10)",
+        "uk": "оптимізовано обробку зупинки (Sentry IOBROKER-SMARTMETER-10)",
         "zh-cn": "优化停止处理（Sentry IOBROKER-SMARTMETER-10）"
       },
       "3.1.8": {
@@ -86,13 +91,13 @@
         "it": "prevenire gli ultimi avvisi con js-controller 3.2",
         "es": "evitar las últimas advertencias con js-controller 3.2",
         "pl": "zapobiec ostatnim ostrzeżeniom za pomocą js-controller 3.2",
+        "uk": "усунено останні попередження з js-controller 3.2",
         "zh-cn": "防止使用js-controller 3.2发出最后警告"
       }
     },
     "authors": [
       "Apollon77 <ingo@fischer-ka.de>"
     ],
-    "title": "Smartmeter devices support",
     "titleLang": {
       "en": "Smartmeter devices support",
       "de": "Unterstützung für Smartmeter-Geräte",
@@ -103,6 +108,7 @@
       "it": "Supporto dispositivi Smartmeter",
       "es": "Soporte de dispositivos Smartmeter",
       "pl": "Obsługa urządzeń Smartmeter",
+      "uk": "Підтримка пристроїв Smartmeter",
       "zh-cn": "Smartmeter设备支持"
     },
     "desc": {
@@ -115,6 +121,7 @@
       "it": "Leggi i dati dai dispositivi Smartmeter utilizzando vari protocolli come SML, D0 e altri",
       "es": "Lea datos de dispositivos Smartmeter usando varios protocolos como SML, D0 y otros",
       "pl": "Odczytaj dane z urządzeń Smartmeter przy użyciu różnych protokołów, takich jak SML, D0 i inne",
+      "uk": "Зчитування даних із розумних лічильників за різними протоколами, як-от SML, D0 та іншими",
       "zh-cn": "使用SML，D0等各种协议从Smartmeter设备读取数据"
     },
     "platform": "Javascript/Node.js",
@@ -130,7 +137,6 @@
     },
     "type": "energy",
     "keywords": [
-      "iobroker",
       "smartmeter",
       "SML",
       "D0",

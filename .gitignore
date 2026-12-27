@@ -1,4 +1,3 @@
-.gitignore
 .vscode/ftp-sync.json
 .vscode/launch.json
 .remote-sync.json
