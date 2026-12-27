@@ -41,14 +41,16 @@
   "main": "smartmeter.js",
   "files": [
     "admin/",
+    "lib/",
     "smartmeter.js",
     "io-package.json",
     "LICENSE"
   ],
   "scripts": {
+    "test:unit": "mocha \"test/unit/*.test.js\" --exit",
     "test:package": "mocha test/package.js --exit",
     "test:integration": "mocha test/integration.js --exit",
-    "test": "npm run test:package && npm run test:integration",
+    "test": "npm run test:unit && npm run test:package && npm run test:integration",
     "release": "release-script",
     "lint": "eslint .",
     "translate": "translate-adapter"

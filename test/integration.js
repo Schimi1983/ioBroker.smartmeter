@@ -14,7 +14,7 @@ async function writeData(time, energy) {
     // replace the file in one step, the adapter reads it continuously
     fs.writeFileSync(
         `${dataFile}.tmp`,
-        `/ISk5MT174-0001\r\n0.9.1(${time})\r\n1.8.0(${energy}*kWh)\r\n9.4(088*C&082*C)\r\n0.0(00010213)\r\n!\r\n`,
+        `/ISk5MT174-0001\r\n0.9.1(${time})\r\n1.8.0(${energy}*kWh)\r\n2.8.0(000007.500*kWh)\r\n9.4(088*C&082*C)\r\n0.0(00010213)\r\n!\r\n`,
     );
     for (let i = 0; ; i++) {
         try {
@@ -62,6 +62,17 @@ tests.integration(path.join(__dirname, '..'), {
                         obisFallbackMedium: '',
                     },
                 });
+                // objects of version 3.4.0, the second one was changed by the user
+                const oldState = (id, common) => ({
+                    type: 'state',
+                    common: { name: id, type: 'number', read: true, unit: 'kWh', role: 'value', write: false, ...common },
+                    native: { id },
+                });
+                await harness.objects.setObjectAsync('smartmeter.0.1_8_0.value', oldState('1_8_0.value'));
+                await harness.objects.setObjectAsync(
+                    'smartmeter.0.2_8_0.value',
+                    oldState('2_8_0.value', { name: 'My PV', role: 'value.custom' }),
+                );
                 await harness.startAdapterAndWait(true);
             });
 
@@ -76,6 +87,23 @@ tests.integration(path.join(__dirname, '..'), {
                 const obj = await harness.objects.getObjectAsync('smartmeter.0.1_8_0.value');
                 assert.equal(obj.common.unit, 'kWh');
                 assert.equal(obj.common.type, 'number');
+            });
+
+            it('sets roles and names, also for objects of older versions', async function () {
+                this.timeout(20000);
+                await waitForState(harness, 'smartmeter.0.2_8_0.value', 7.5);
+                const getCommon = async id => (await harness.objects.getObjectAsync(`smartmeter.0.${id}`)).common;
+                const expected = {
+                    '1_8_0.value': ['Zählerstand Bezug', 'value.energy.consumed'],
+                    '1_8_0.rawvalue': ['Zählerstand Bezug (Rohwert)', 'text'],
+                    '2_8_0.value': ['My PV', 'value.custom'],
+                    '9_4.value2': ['Max temperatures Nb (Wert 2)', 'value.temperature'],
+                };
+                for (const [id, [name, role]] of Object.entries(expected)) {
+                    const common = await getCommon(id);
+                    assert.equal(common.name, name);
+                    assert.equal(common.role, role);
+                }
             });
 
             it('reads continuously with interval 0 and keeps the type of a state', async function () {

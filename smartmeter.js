@@ -14,12 +14,15 @@
 const fs = require('node:fs');
 const utils = require('@iobroker/adapter-core'); // Get common adapter utils
 const SmartmeterObis = require('smartmeter-obis');
+const { getRole, getName, getStateName } = require('./lib/states');
 let smTransport;
 let startTimer = null;
 let recoveryTimer = null;
 let hadError = false;
 let messageTimeout = 120000; // default of smartmeter-obis for all transports
 const stateTypes = {};
+const stateCreations = {}; // running calls of createState
+const OBJECT_VERSION = 2; // in native of the states, older versions of the adapter did not set it
 const { SerialPort } = require('serialport');
 
 const smValues = {};
@@ -301,12 +304,57 @@ smOptions.protocolD0SignOnMessage = adapter.config.protocolD0SignOnMessage;
     }, startDelay);
 }
 
-// Existing objects keep the type from their first creation; convert new values to it
-async function setTypedState(id, val) {
-    if (!(id in stateTypes)) {
+function getLanguage() {
+    return adapter.config.obisNameLanguage === 'en' ? 'en' : 'de';
+}
+
+// Creates the object of a state. Objects of older versions had the ID as name and always the role "value",
+// they get the new name and role once. Everything the user has changed is kept.
+async function createState(channelId, key, obis, value, unit) {
+    const id = `${channelId}.${key}`;
+    const name = getStateName(obis, key, getLanguage());
+    let type = typeof value;
+    try {
         const obj = await adapter.getObjectAsync(id);
-        stateTypes[id] = obj && obj.common ? obj.common.type : null;
+        if (!obj) {
+            adapter.log.debug(`Create State ${id}`);
+            await adapter.setObjectNotExistsAsync(id, {
+                type: 'state',
+                common: { name, type, read: true, unit, role: getRole(obis, type, unit), write: false },
+                native: { id, version: OBJECT_VERSION }
+            });
+            stateTypes[id] = type;
+        } else {
+            type = obj.common.type; // existing objects keep their type
+            stateTypes[id] = type;
+            if (!obj.native || !obj.native.version) {
+                const common = {};
+                if (obj.common.name === id) {
+                    common.name = name;
+                }
+                if (obj.common.role === 'value') {
+                    common.role = getRole(obis, type, obj.common.unit);
+                }
+                adapter.log.debug(`Update State ${id}: ${JSON.stringify(common)}`);
+                await adapter.extendObjectAsync(id, { common, native: { version: OBJECT_VERSION } });
+            }
+        }
+    } catch (err) {
+        adapter.log.error(`Error creating State: ${err}`);
     }
+}
+
+// Existing objects keep the type from their first creation; convert new values to it
+async function writeState(channelId, key, obis, val, unit) {
+    const id = `${channelId}.${key}`;
+    if (!(id in stateTypes)) {
+        // calls of storeObisData can overlap, the object must be created only once
+        if (!stateCreations[id]) {
+            stateCreations[id] = createState(channelId, key, obis, val, unit).then(() => delete stateCreations[id]);
+        }
+        await stateCreations[id];
+    }
+    adapter.log.debug(`Set State ${id} = ${val}`);
     const type = stateTypes[id];
     if (val !== null && val !== undefined && type && typeof val !== type) {
         if (type === 'string') {
@@ -374,115 +422,36 @@ return;
 continue;
 }
 
-        adapter.log.debug(`${obisResult[obisId].idToString()  }: ${  SmartmeterObis.ObisNames.resolveObisName(obisResult[obisId], adapter.config.obisNameLanguage).obisName  } = ${  obisResult[obisId].valueToString()}`);
-        let i;
-        let ioChannelId = obisResult[obisId].idToString().replace(/[\][*,;'"`<>\\?]/g, '__');
-        ioChannelId = ioChannelId.replace(/\./g, '_');
+        const obis = obisResult[obisId];
+        const name = getName(obis, getLanguage());
+        adapter.log.debug(`${obis.idToString()}: ${name} = ${obis.valueToString()}`);
+        const channelId = obis
+            .idToString()
+            .replace(/[\][*,;'"`<>\\?]/g, '__')
+            .replace(/\./g, '_');
         if (!smValues[obisId]) {
-            let ioChannelName = SmartmeterObis.ObisNames.resolveObisName(obisResult[obisId], adapter.config.obisNameLanguage).obisName;
-            adapter.log.debug(`Create Channel ${  ioChannelId  } with name ${  ioChannelName}`);
+            adapter.log.debug(`Create Channel ${channelId} with name ${name}`);
             try {
-                await adapter.setObjectNotExistsAsync(ioChannelId, {
-                    type: 'channel',
-                    common: {
-                        name: ioChannelName
-                    },
-                    native: {}
-                });
+                await adapter.setObjectNotExistsAsync(channelId, { type: 'channel', common: { name }, native: {} });
             } catch (err) {
-                adapter.log.error(`Error creating Channel: ${  err}`);
-            }
-
-            if (obisResult[obisId].getRawValue() !== undefined) {
-                adapter.log.debug(`Create State ${  ioChannelId  }.rawvalue`);
-                try {
-                    await adapter.setObjectNotExistsAsync(`${ioChannelId  }.rawvalue`, {
-                        type: 'state',
-                        common: {
-                            name: `${ioChannelId  }.rawvalue`,
-                            type: 'string',
-                            read: true,
-                            role: 'value',
-                            write: false
-                        },
-                        native: {
-                            id: `${ioChannelId  }.rawvalue`
-                        }
-                    });
-                } catch (err) {
-                    adapter.log.error(`Error creating State: ${  err}`);
-                }
-            }
-
-            adapter.log.debug(`Create State ${  ioChannelId  }.value`);
-            try {
-                await adapter.setObjectNotExistsAsync(`${ioChannelId  }.value`, {
-                    type: 'state',
-                    common: {
-                        name: `${ioChannelId  }.value`,
-                        type: (typeof obisResult[obisId].getValue(0).value),
-                        read: true,
-                        unit: obisResult[obisId].getValue(0).unit,
-                        role: 'value',
-                        write: false
-                    },
-                    native: {
-                        id: `${ioChannelId  }.value`
-                    }
-                });
-            } catch (err) {
-                adapter.log.error(`Error creating State: ${  err}`);
-            }
-
-            if (obisResult[obisId].getValueLength() > 1) {
-                for (i = 1; i < obisResult[obisId].getValueLength(); i++) {
-                    if (stopInProgress) {
-return;
-}
-                    adapter.log.debug(`Create State ${  ioChannelId  }.value${  i + 1}`);
-                    try {
-                        await adapter.setObjectNotExistsAsync(`${ioChannelId  }.value${  i + 1}`, {
-                            type: 'state',
-                            common: {
-                                name: `${ioChannelId  }.value${  i + 1}`,
-                                type: (typeof obisResult[obisId].getValue(i).value),
-                                read: true,
-                                unit: obisResult[obisId].getValue(i).unit,
-                                role: 'value',
-                                write: false
-                            },
-                            native: {
-                                id: `${ioChannelId  }.value${  i + 1}`
-                            }
-                        });
-                    } catch (err) {
-                        adapter.log.error(`Error creating State: ${  err}`);
-                    }
-                }
+                adapter.log.error(`Error creating Channel: ${err}`);
             }
         }
-        if (!smValues[obisId] || smValues[obisId].valueToString() !== obisResult[obisId].valueToString()) {
-            if (obisResult[obisId].getRawValue() !== undefined) {
-                adapter.log.debug(`Set State ${  ioChannelId  }.rawvalue = ${  obisResult[obisId].getRawValue()}`);
-                await setTypedState(`${ioChannelId  }.rawvalue`, obisResult[obisId].getRawValue());
+        if (!smValues[obisId] || smValues[obisId].valueToString() !== obis.valueToString()) {
+            if (obis.getRawValue() !== undefined) {
+                await writeState(channelId, 'rawvalue', obis, obis.getRawValue());
             }
-
-            adapter.log.debug(`Set State ${  ioChannelId  }.value = ${  obisResult[obisId].getValue(0).value}`);
-            await setTypedState(`${ioChannelId  }.value`, obisResult[obisId].getValue(0).value);
-
-            if (obisResult[obisId].getValueLength() > 1) {
-                for (i = 1; i < obisResult[obisId].getValueLength(); i++) {
-                    if (stopInProgress) {
-return;
-}
-                    adapter.log.debug(`Set State ${ ioChannelId  }.value${  i + 1  } = ${  obisResult[obisId].getValue(i).value}`);
-                    await setTypedState(`${ioChannelId  }.value${  i + 1}`, obisResult[obisId].getValue(i).value);
+            for (let i = 0; i < obis.getValueLength(); i++) {
+                if (stopInProgress) {
+                    return;
                 }
+                const { value, unit } = obis.getValue(i);
+                await writeState(channelId, i ? `value${i + 1}` : 'value', obis, value, unit);
             }
-            smValues[obisId] = obisResult[obisId];
+            smValues[obisId] = obis;
             updateCount++;
         } else {
-            adapter.log.debug(`Data for ${ ioChannelId  } unchanged`);
+            adapter.log.debug(`Data for ${channelId} unchanged`);
         }
     }
     adapter.log.debug(`Received ${  Object.keys(obisResult).length  } values, ${  updateCount  } updated`);
