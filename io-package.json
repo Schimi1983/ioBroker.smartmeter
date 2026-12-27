@@ -131,6 +131,10 @@
     "icon": "smartmeter.png",
     "extIcon": "https://raw.githubusercontent.com/Apollon77/ioBroker.smartmeter/master/admin/smartmeter.png",
     "readme": "https://github.com/Apollon77/ioBroker.smartmeter/blob/master/README.md",
+    "docs": {
+      "en": "README.md",
+      "de": "doc/de/README.md"
+    },
     "licenseInformation": {
       "type": "free",
       "license": "MIT"
